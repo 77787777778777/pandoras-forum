@@ -7,7 +7,8 @@
 ;; the cargo/rustc/rustup selection the Nix shell gets from rustup without
 ;; downloading or linking toolchains into $HOME.  The project's pinned pnpm,
 ;; wasm-bindgen-cli, Node 22 and Playwright browsers come from the toolchains
-;; library; goat is the one package specific to this project.
+;; library; goat, binaryen and cargo-nextest are the packages specific to
+;; this project.
 ;;
 ;; The Nix .envrc remains unchanged.  Enter this environment with guix shell
 ;; until goonix's direnv integration is available.
@@ -21,8 +22,7 @@
               (as library)))
  (outputs
   (lambda (in)
-    (use-modules (pandoras-forum packages)
-                 (toolchains rust)
+    (use-modules (toolchains rust)
                  (toolchains rust tools)
                  (toolchains node)
                  (toolchains pnpm)
@@ -33,7 +33,8 @@
                  (gnu packages llvm)
                  (gnu packages pkg-config)
                  (gnu packages version-control)
-                 (gnu packages web))
+                 ((gnu packages web) #:select (jq))
+                 (pandoras-forum packages))
 
     (define stable
       (rust-toolchain-from-file
@@ -49,6 +50,7 @@
     (define pnpm (pnpm-package "10.28.0" #:node node))
     (define bindgen (wasm-bindgen-cli "0.2.129"))
     (define deny (cargo-deny))
+    (define nextest (@@ (pandoras-forum packages) cargo-nextest))
     (define fuzz (cargo-fuzz))
     (define browsers
       ;; The CI shell's Chromium, its headless shell, and FFmpeg, at the
@@ -61,7 +63,7 @@
     ;; cargo-fuzz; neither is a second C compiler toolchain in the profile.
     (define common
       (list rust-proxies
-            goat bindgen pnpm node binaryen deny cargo-nextest
+            goat bindgen pnpm node binaryen deny nextest
             pkg-config clang lld git jq gcc-toolchain))
     (define ci-extra (list fuzz browsers))
 
@@ -89,4 +91,6 @@
        (pnpm . ,pnpm)
        (cargo-deny . ,deny)
        (cargo-fuzz . ,fuzz)
+       (binaryen . ,binaryen)
+       (cargo-nextest . ,nextest)
        (playwright-browsers . ,browsers))))))
